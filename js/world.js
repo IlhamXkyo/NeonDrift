@@ -14,15 +14,39 @@ class WorldManager {
     this.lampPosts = [];
 
     // Traffic
+    this.trafficLanes = [-6.5, -2.2, 2.2, 6.5];
+    this.trafficColors = [0x334155, 0x1e293b, 0x64748b, 0x0f172a, 0x991b1b, 0xf8fafc];
     this.trafficCars = [];
     this.trafficSpawnTimer = 0;
     this.trafficInterval = 1.2; // spawn every ~1.2s
+    this.trafficShared = this.createTrafficSharedResources();
+
+    // Reusable collision helpers to avoid per-frame allocations
+    this._playerBox = new THREE.Box3();
+    this._trafficBox = new THREE.Box3();
+    this._boxCenter = new THREE.Vector3();
+    this._boxSize = new THREE.Vector3(1.8, 1.0, 3.8);
 
     // Particles (Tire Smoke)
     this.smokeParticles = [];
     this.smokePool = [];
 
     this.initEnvironment();
+  }
+
+  createTrafficSharedResources() {
+    const bodyMaterials = new Map();
+    this.trafficColors.forEach((color) => {
+      bodyMaterials.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.4 }));
+    });
+    return {
+      bodyGeo: new THREE.BoxGeometry(1.9, 0.75, 4.2),
+      roofGeo: new THREE.BoxGeometry(1.6, 0.6, 2.2),
+      tlGeo: new THREE.BoxGeometry(0.35, 0.12, 0.1),
+      roofMat: new THREE.MeshStandardMaterial({ color: 0x111827 }),
+      tlMat: new THREE.MeshBasicMaterial({ color: 0xff0000 }),
+      bodyMaterials
+    };
   }
 
   initEnvironment() {
@@ -182,36 +206,38 @@ class WorldManager {
   }
 
   spawnTrafficCar() {
-    const lanes = [-6.5, -2.2, 2.2, 6.5];
-    const lane = lanes[Math.floor(Math.random() * lanes.length)];
+    const spawnZ = -220 - Math.random() * 80;
+    const logic = window.NeonDriftLogic;
+    const existingPositions = this.trafficCars.map((t) => ({
+      x: t.mesh.position.x,
+      z: t.mesh.position.z
+    }));
+    const lane = logic
+      ? logic.selectSpawnLane(this.trafficLanes, existingPositions, spawnZ, 45)
+      : this.trafficLanes[Math.floor(Math.random() * this.trafficLanes.length)];
 
-    // Random civilian vehicle type (Sedan, Compact, Wagon)
-    const colors = [0x334155, 0x1e293b, 0x64748b, 0x0f172a, 0x991b1b, 0xf8fafc];
-    const color = colors[Math.floor(Math.random() * colors.length)];
+    if (lane === null) return;
 
+    const color = this.trafficColors[Math.floor(Math.random() * this.trafficColors.length)];
+    const shared = this.trafficShared;
     const carGroup = new THREE.Group();
 
-    // Body
-    const bodyMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.4 });
-    const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.75, 4.2), bodyMat);
+    // Shared geometries and materials prevent GPU memory leaks across spawns.
+    const body = new THREE.Mesh(shared.bodyGeo, shared.bodyMaterials.get(color));
     body.position.y = 0.6;
     carGroup.add(body);
 
-    // Roof
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.6, 2.2), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+    const roof = new THREE.Mesh(shared.roofGeo, shared.roofMat);
     roof.position.set(0, 1.2, -0.2);
     carGroup.add(roof);
 
-    // Taillights (Red)
-    const tlMat = new THREE.MeshBasicMaterial({ color: 0xff0000 });
-    const tlLeft = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.12, 0.1), tlMat);
+    const tlLeft = new THREE.Mesh(shared.tlGeo, shared.tlMat);
     tlLeft.position.set(-0.65, 0.65, 2.12);
-    const tlRight = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.12, 0.1), tlMat);
+    const tlRight = new THREE.Mesh(shared.tlGeo, shared.tlMat);
     tlRight.position.set(0.65, 0.65, 2.12);
     carGroup.add(tlLeft, tlRight);
 
-    // Position far ahead on expressway
-    carGroup.position.set(lane, 0, -220 - Math.random() * 80);
+    carGroup.position.set(lane, 0, spawnZ);
 
     // Civilian cruising speed (85 - 120 km/h)
     const speed = 85 + Math.random() * 35;
@@ -224,7 +250,7 @@ class WorldManager {
     });
   }
 
-  update(dt, playerSpeed, playerPos, playerDrifting, onNearMiss) {
+  update(dt, playerSpeed, playerPos, playerDriftIntensity, onNearMiss) {
     const moveZ = (playerSpeed / 3.6) * dt;
 
     // 1. Scroll Lane Stripes
@@ -250,6 +276,8 @@ class WorldManager {
       this.spawnTrafficCar();
     }
 
+    const logic = window.NeonDriftLogic;
+
     for (let i = this.trafficCars.length - 1; i >= 0; i--) {
       const traffic = this.trafficCars[i];
       // Relative movement: moves toward player if player is faster
@@ -257,9 +285,16 @@ class WorldManager {
       traffic.mesh.position.z += relSpeed * dt;
 
       // Check Near Miss (Close overtake without crashing)
-      if (!traffic.passed && traffic.mesh.position.z > playerPos.z - 2 && traffic.mesh.position.z < playerPos.z + 2) {
-        const lateralDist = Math.abs(traffic.mesh.position.x - playerPos.x);
-        if (lateralDist < 2.6 && lateralDist > 1.4) {
+      if (!traffic.passed) {
+        const nearMiss = logic
+          ? logic.isNearMissCandidate(playerPos.x, playerPos.z, traffic.mesh.position.x, traffic.mesh.position.z)
+          : (
+            traffic.mesh.position.z > playerPos.z - 2 &&
+            traffic.mesh.position.z < playerPos.z + 2 &&
+            Math.abs(traffic.mesh.position.x - playerPos.x) < 2.6 &&
+            Math.abs(traffic.mesh.position.x - playerPos.x) > 1.4
+          );
+        if (nearMiss) {
           traffic.passed = true;
           onNearMiss();
         }
@@ -273,8 +308,11 @@ class WorldManager {
     }
 
     // 4. Update Tire Smoke Particles
-    if (playerDrifting) {
-      this.emitSmoke(playerPos, 1.0);
+    const intensity = typeof playerDriftIntensity === 'number'
+      ? playerDriftIntensity
+      : (playerDriftIntensity ? 1.0 : 0);
+    if (intensity >= 0.2) {
+      this.emitSmoke(playerPos, intensity);
     }
 
     this.smokePool.forEach((p) => {
@@ -292,19 +330,15 @@ class WorldManager {
   }
 
   checkCollision(playerPos) {
-    const playerBox = new THREE.Box3().setFromCenterAndSize(
-      new THREE.Vector3(playerPos.x, 0.8, playerPos.z),
-      new THREE.Vector3(1.8, 1.0, 3.8)
-    );
+    this._boxCenter.set(playerPos.x, 0.8, playerPos.z);
+    this._playerBox.setFromCenterAndSize(this._boxCenter, this._boxSize);
 
     for (let i = 0; i < this.trafficCars.length; i++) {
       const traffic = this.trafficCars[i];
-      const trafficBox = new THREE.Box3().setFromCenterAndSize(
-        new THREE.Vector3(traffic.mesh.position.x, 0.8, traffic.mesh.position.z),
-        new THREE.Vector3(1.8, 1.0, 3.8)
-      );
+      this._boxCenter.set(traffic.mesh.position.x, 0.8, traffic.mesh.position.z);
+      this._trafficBox.setFromCenterAndSize(this._boxCenter, this._boxSize);
 
-      if (playerBox.intersectsBox(trafficBox)) {
+      if (this._playerBox.intersectsBox(this._trafficBox)) {
         return true;
       }
     }
@@ -314,7 +348,19 @@ class WorldManager {
   reset() {
     this.trafficCars.forEach((t) => this.scene.remove(t.mesh));
     this.trafficCars = [];
+    this.trafficSpawnTimer = 0;
     this.smokePool.forEach((p) => (p.mesh.visible = false));
+  }
+
+  dispose() {
+    this.reset();
+    const shared = this.trafficShared;
+    shared.bodyGeo.dispose();
+    shared.roofGeo.dispose();
+    shared.tlGeo.dispose();
+    shared.roofMat.dispose();
+    shared.tlMat.dispose();
+    shared.bodyMaterials.forEach((mat) => mat.dispose());
   }
 }
 

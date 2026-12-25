@@ -265,6 +265,7 @@ kbd {
   font-weight: 800;
   color: #fff;
   line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
 
 .stat-value small {
@@ -277,7 +278,6 @@ kbd {
   position: absolute;
   top: 90px;
   left: 50%;
-  transform: translateX(-50%);
   font-family: var(--font-display);
   font-size: 2rem;
   font-weight: 800;
@@ -341,6 +341,7 @@ kbd {
   font-family: var(--font-display);
   font-size: 1.1rem;
   color: #fff;
+  font-variant-numeric: tabular-nums;
 }
 
 .drift-progress-bg {
@@ -408,11 +409,23 @@ kbd {
 }
 
 .btn-radio-icon {
-  background: none;
-  border: none;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 4px;
   color: #fff;
   cursor: pointer;
-  font-size: 0.9rem;
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 3px 7px;
+}
+
+.btn-radio-icon:focus-visible,
+.car-opt:focus-visible,
+.btn-primary:focus-visible {
+  outline: 2px solid var(--amber-gauge);
+  outline-offset: 2px;
 }
 
 /* Instrument Cluster */
@@ -440,6 +453,7 @@ kbd {
   color: var(--amber-gauge);
   min-width: 90px;
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .speed-unit {
@@ -467,6 +481,7 @@ kbd {
   font-size: 2rem;
   font-weight: 800;
   color: #fff;
+  font-variant-numeric: tabular-nums;
 }
 
 .nitro-cluster {
@@ -482,6 +497,7 @@ kbd {
   font-size: 0.65rem;
   font-weight: 700;
   color: var(--accent-blue);
+  font-variant-numeric: tabular-nums;
 }
 
 .nitro-track {
@@ -603,5 +619,21 @@ kbd {
   .speed-num {
     font-size: 2.2rem;
     min-width: 60px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen-overlay,
+  .hud-overlay,
+  .hud-center-alert,
+  .drift-indicator,
+  .drift-progress-fill,
+  .nitro-fill,
+  .car-opt,
+  .btn-primary {
+    transition: none;
+  }
+  .eq-bar {
+    animation: none;
   }
 }

@@ -177,22 +177,44 @@ class PlayerCar {
     } else if (type === 'gunmetal') {
       this.bodyMaterial.color.setHex(0x475569);
       this.bodySecondary.color.setHex(0x09090b);
+    } else {
+      this.bodyMaterial.color.setHex(0xf8fafc);
+      this.bodySecondary.color.setHex(0x111111);
+    }
+  }
+
+  reset() {
+    this.position.set(0, 0, 0);
+    this.speed = 0;
+    this.lateralVelocity = 0;
+    this.driftAngle = 0;
+    this.targetDriftAngle = 0;
+    this.isDrifting = false;
+    this.driftIntensity = 0;
+    this.nitro = 100;
+    this.isBoosting = false;
+
+    this.mesh.position.set(0, 0, 0);
+    this.mesh.rotation.set(0, 0, 0);
+    if (this.wheels.length >= 2) {
+      this.wheels[0].rotation.y = 0;
+      this.wheels[1].rotation.y = 0;
+    }
+    if (this.taillightMaterial) {
+      this.taillightMaterial.color.setHex(0x991b1b);
     }
   }
 
   update(dt, input) {
-    // Acceleration & Speed
-    const maxSpd = this.isBoosting ? this.boostMaxSpeed : this.maxSpeed;
-
+    // Update boost state before computing max speed to avoid a 1-frame cap lag.
     if (input.boost && this.nitro > 0) {
       this.isBoosting = true;
       this.nitro = Math.max(0, this.nitro - dt * 28);
-      this.speed = Math.min(maxSpd, this.speed + this.acceleration * 1.8 * dt);
+      this.speed = Math.min(this.boostMaxSpeed, this.speed + this.acceleration * 1.8 * dt);
     } else {
       this.isBoosting = false;
-      // Passive nitro refill when not boosting
       this.nitro = Math.min(100, this.nitro + dt * 6);
-      this.speed = Math.min(maxSpd, this.speed + this.acceleration * dt);
+      this.speed = Math.min(this.maxSpeed, this.speed + this.acceleration * dt);
     }
 
     // Handbrake / Drift

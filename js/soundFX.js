@@ -36,13 +36,22 @@ class SoundSystem {
   }
 
   async init() {
-    if (this.ctx) return;
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') {
+        await this.ctx.resume();
+      }
+      return;
+    }
     const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
     this.ctx = new AudioContext();
+    if (this.ctx.state === 'suspended') {
+      await this.ctx.resume();
+    }
 
     // Master
     this.masterGain = this.ctx.createGain();
-    this.masterGain.gain.setValueAtTime(0.7, this.ctx.currentTime);
+    this.masterGain.gain.setValueAtTime(this.isMuted ? 0 : 0.7, this.ctx.currentTime);
     this.masterGain.connect(this.ctx.destination);
 
     // Setup Engine Synth
@@ -115,22 +124,19 @@ class SoundSystem {
     this.radioGain.gain.setValueAtTime(0.18, this.ctx.currentTime);
     this.radioGain.connect(this.masterGain);
 
-    // Play periodic smooth lo-fi rhythm in car radio
+    // Keep the timer alive across mutes so unmuting resumes the radio immediately.
     const stepBeat = () => {
-      if (!this.ctx || this.isMuted) return;
+      if (!this.ctx) return;
 
-      const now = this.ctx.currentTime;
-      // Kick drum
-      this.playKick(now);
-
-      // Hi-hat
-      setTimeout(() => this.playHiHat(now + 0.25), 250);
-      setTimeout(() => this.playHiHat(now + 0.5), 500);
-      setTimeout(() => this.playHiHat(now + 0.75), 750);
-
-      // Warm Electric Piano / Synth Chord every 2 beats
-      this.playChord(this.chords[this.chordStep], now);
-      this.chordStep = (this.chordStep + 1) % this.chords.length;
+      if (!this.isMuted && this.ctx.state === 'running') {
+        const now = this.ctx.currentTime;
+        this.playKick(now);
+        this.playHiHat(now + 0.25);
+        this.playHiHat(now + 0.5);
+        this.playHiHat(now + 0.75);
+        this.playChord(this.chords[this.chordStep], now);
+        this.chordStep = (this.chordStep + 1) % this.chords.length;
+      }
 
       this.radioInterval = setTimeout(stepBeat, 1000);
     };
@@ -195,9 +201,18 @@ class SoundSystem {
   }
 
   updateSkid(intensity) {
-    if (!this.ctx || this.isMuted) return;
-    const targetGain = Math.min(intensity * 0.22, 0.25);
+    if (!this.ctx) return;
+    const targetGain = this.isMuted ? 0 : Math.min(intensity * 0.22, 0.25);
     this.skidGain.gain.setTargetAtTime(targetGain, this.ctx.currentTime, 0.05);
+  }
+
+  silenceEffects() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (this.skidGain) this.skidGain.gain.setTargetAtTime(0, now, 0.03);
+    if (this.engineOsc1) this.engineOsc1.frequency.setTargetAtTime(40, now, 0.08);
+    if (this.engineOsc2) this.engineOsc2.frequency.setTargetAtTime(80, now, 0.08);
+    if (this.engineFilter) this.engineFilter.frequency.setTargetAtTime(180, now, 0.08);
   }
 
   playNearMiss() {
@@ -259,10 +274,31 @@ class SoundSystem {
   }
 
   toggleMute() {
-    if (!this.ctx) return false;
     this.isMuted = !this.isMuted;
-    this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : 0.7, this.ctx.currentTime, 0.05);
+    if (this.ctx && this.masterGain) {
+      if (!this.isMuted && this.ctx.state === 'suspended') {
+        this.ctx.resume();
+      }
+      this.masterGain.gain.setTargetAtTime(this.isMuted ? 0 : 0.7, this.ctx.currentTime, 0.05);
+    }
     return !this.isMuted;
+  }
+
+  cleanup() {
+    if (this.radioInterval !== null) {
+      clearTimeout(this.radioInterval);
+      this.radioInterval = null;
+    }
+    if (this.masterGain) {
+      this.masterGain.disconnect();
+      this.masterGain = null;
+    }
+    if (this.ctx) {
+      if (this.ctx.state !== 'closed') {
+        this.ctx.close();
+      }
+      this.ctx = null;
+    }
   }
 }
 

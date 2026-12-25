@@ -36,7 +36,11 @@ class GameEngine {
     this.maxDriftScore = 0;
     this.driftMultiplier = 1.0;
     this.driftDuration = 0;
-    this.bestScore = parseInt(localStorage.getItem('nightdrift_best') || '0', 10);
+    this.bestScore = this.loadBestScore();
+
+    // Pending UI timers
+    this.gameoverTimer = null;
+    this.alertTimer = null;
 
     // Inputs
     this.inputs = {
@@ -49,6 +53,23 @@ class GameEngine {
     this.shakeIntensity = 0;
 
     this.init();
+  }
+
+  loadBestScore() {
+    try {
+      const raw = localStorage.getItem('nightdrift_best');
+      return window.NeonDriftLogic ? window.NeonDriftLogic.parseBestScore(raw) : Math.max(0, parseInt(raw || '0', 10) || 0);
+    } catch {
+      return 0;
+    }
+  }
+
+  saveBestScore(value) {
+    try {
+      localStorage.setItem('nightdrift_best', String(value));
+    } catch {
+      // Ignore storage errors in restricted/private contexts.
+    }
   }
 
   init() {
@@ -94,15 +115,19 @@ class GameEngine {
 
   setupInputs() {
     const keys = {};
+    const touchState = { steer: 0, drift: false, boost: false };
 
     window.addEventListener('keydown', (e) => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+      }
       keys[e.code] = true;
       if (this.state === 'MENU' && (e.code === 'Enter' || e.code === 'Space')) {
         this.startGame();
       } else if (this.state === 'GAMEOVER' && (e.code === 'Enter' || e.code === 'Space')) {
         this.restartGame();
       } else if (e.code === 'KeyM') {
-        this.sound.toggleMute();
+        this.toggleRadio();
       }
     });
 
@@ -110,7 +135,14 @@ class GameEngine {
       keys[e.code] = false;
     });
 
-    const touchState = { steer: 0, drift: false, boost: false };
+    window.addEventListener('blur', () => {
+      Object.keys(keys).forEach((code) => {
+        keys[code] = false;
+      });
+      touchState.steer = 0;
+      touchState.drift = false;
+      touchState.boost = false;
+    });
 
     this.pollKeys = () => {
       let steer = 0;
@@ -119,8 +151,8 @@ class GameEngine {
       if (touchState.steer !== 0) steer = touchState.steer;
 
       this.inputs.steer = steer;
-      this.inputs.drift = (keys['Space'] || keys['KeyS'] || keys['ArrowDown']) || touchState.drift;
-      this.inputs.boost = (keys['KeyW'] || keys['ShiftLeft'] || keys['ShiftRight'] || keys['ArrowUp']) || touchState.boost;
+      this.inputs.drift = Boolean(keys['Space'] || keys['KeyS'] || keys['ArrowDown'] || touchState.drift);
+      this.inputs.boost = Boolean(keys['KeyW'] || keys['ShiftLeft'] || keys['ShiftRight'] || keys['ArrowUp'] || touchState.boost);
     };
 
     // Touch controls for mobile
@@ -133,12 +165,23 @@ class GameEngine {
       if (!elem) return;
       elem.addEventListener('touchstart', (e) => { e.preventDefault(); onPress(); }, { passive: false });
       elem.addEventListener('touchend', (e) => { e.preventDefault(); onRelease(); }, { passive: false });
+      elem.addEventListener('touchcancel', () => { onRelease(); });
     };
 
     bindTouch(btnLeft, () => { touchState.steer = -1; }, () => { if (touchState.steer === -1) touchState.steer = 0; });
     bindTouch(btnRight, () => { touchState.steer = 1; }, () => { if (touchState.steer === 1) touchState.steer = 0; });
     bindTouch(btnDrift, () => { touchState.drift = true; }, () => { touchState.drift = false; });
     bindTouch(btnBoost, () => { touchState.boost = true; }, () => { touchState.boost = false; });
+  }
+
+  toggleRadio() {
+    const active = this.sound.toggleMute();
+    const btn = document.getElementById('btn-radio-toggle');
+    if (btn) {
+      btn.textContent = active ? 'ON' : 'OFF';
+      btn.setAttribute('aria-pressed', active ? 'false' : 'true');
+      btn.setAttribute('aria-label', active ? 'Mute radio' : 'Unmute radio');
+    }
   }
 
   setupUI() {
@@ -148,16 +191,19 @@ class GameEngine {
 
     // Radio Mute
     document.getElementById('btn-radio-toggle').addEventListener('click', () => {
-      const active = this.sound.toggleMute();
-      document.getElementById('btn-radio-toggle').textContent = active ? '🔊' : '🔇';
+      this.toggleRadio();
     });
 
     // Car Selection
     const carOpts = document.querySelectorAll('.car-opt');
     carOpts.forEach((opt) => {
       opt.addEventListener('click', () => {
-        carOpts.forEach((o) => o.classList.remove('active'));
+        carOpts.forEach((o) => {
+          o.classList.remove('active');
+          o.setAttribute('aria-pressed', 'false');
+        });
         opt.classList.add('active');
+        opt.setAttribute('aria-pressed', 'true');
         const carType = opt.dataset.car;
         this.player.setCarTheme(carType);
       });
@@ -171,29 +217,50 @@ class GameEngine {
   }
 
   restartGame() {
+    if (this.gameoverTimer !== null) {
+      clearTimeout(this.gameoverTimer);
+      this.gameoverTimer = null;
+    }
+    if (this.alertTimer !== null) {
+      clearTimeout(this.alertTimer);
+      this.alertTimer = null;
+    }
+
     this.screenGameover.classList.remove('active');
+    this.alertBox.className = 'hud-center-alert';
+    this.alertText.textContent = '';
+
     this.score = 0;
     this.distance = 0;
     this.driftScore = 0;
+    this.maxDriftScore = 0;
     this.driftMultiplier = 1.0;
-    this.player.speed = 0;
-    this.player.position.set(0, 0, 0);
-    this.player.nitro = 100;
+    this.driftDuration = 0;
+    this.shakeIntensity = 0;
+
+    this.player.reset();
     this.world.reset();
+    this.updateHUD();
     this.state = 'PLAYING';
   }
 
   triggerAlert(text, type) {
+    if (this.alertTimer !== null) {
+      clearTimeout(this.alertTimer);
+    }
     this.alertText.textContent = text;
     this.alertBox.className = `hud-center-alert show ${type}`;
-    setTimeout(() => {
+    this.alertTimer = setTimeout(() => {
       this.alertBox.classList.remove('show');
+      this.alertTimer = null;
     }, 1200);
   }
 
   onNearMiss() {
     this.sound.playNearMiss();
-    const bonus = 500 * Math.round(this.driftMultiplier);
+    const bonus = window.NeonDriftLogic
+      ? window.NeonDriftLogic.calculateNearMissBonus(this.driftMultiplier)
+      : 500 * Math.round(this.driftMultiplier);
     this.score += bonus;
     this.triggerAlert(`CLOSE CALL +${bonus}`, 'near-miss');
     this.shakeIntensity = 0.3;
@@ -201,12 +268,13 @@ class GameEngine {
 
   gameOver() {
     this.state = 'GAMEOVER';
+    this.sound.silenceEffects();
     this.sound.playCrash();
     this.shakeIntensity = 1.5;
 
     if (this.score > this.bestScore) {
       this.bestScore = this.score;
-      localStorage.setItem('nightdrift_best', this.bestScore.toString());
+      this.saveBestScore(this.bestScore);
     }
 
     this.goScore.textContent = this.score.toLocaleString();
@@ -214,8 +282,14 @@ class GameEngine {
     this.goDrift.textContent = `${Math.round(this.maxDriftScore)} pts`;
     this.goBest.textContent = this.bestScore.toLocaleString();
 
-    setTimeout(() => {
-      this.screenGameover.classList.add('active');
+    if (this.gameoverTimer !== null) {
+      clearTimeout(this.gameoverTimer);
+    }
+    this.gameoverTimer = setTimeout(() => {
+      this.gameoverTimer = null;
+      if (this.state === 'GAMEOVER') {
+        this.screenGameover.classList.add('active');
+      }
     }, 800);
   }
 
@@ -258,11 +332,9 @@ class GameEngine {
     this.hudDistance.innerHTML = `${(this.distance / 1000).toFixed(1)} <small>km</small>`;
 
     // Gear logic
-    let gear = 1;
-    if (spd > 180) gear = 5;
-    else if (spd > 140) gear = 4;
-    else if (spd > 95) gear = 3;
-    else if (spd > 50) gear = 2;
+    const gear = window.NeonDriftLogic
+      ? window.NeonDriftLogic.calculateGear(spd)
+      : (spd > 180 ? 5 : spd > 140 ? 4 : spd > 95 ? 3 : spd > 50 ? 2 : 1);
     this.hudGear.textContent = gear;
 
     // Nitro gauge
@@ -301,7 +373,9 @@ class GameEngine {
       // Drift Score Multiplier
       if (this.player.isDrifting) {
         this.driftDuration += dt;
-        this.driftMultiplier = Math.min(5.0, 1.0 + this.driftDuration * 1.2);
+        this.driftMultiplier = window.NeonDriftLogic
+          ? window.NeonDriftLogic.calculateDriftMultiplier(this.driftDuration)
+          : Math.min(5.0, 1.0 + this.driftDuration * 1.2);
         const driftPoints = Math.round(dt * 120 * this.driftMultiplier);
         this.driftScore += driftPoints;
         this.score += driftPoints;
@@ -317,7 +391,7 @@ class GameEngine {
         dt,
         this.player.speed,
         this.player.position,
-        this.player.isDrifting,
+        this.player.driftIntensity,
         () => this.onNearMiss()
       );
 
@@ -341,6 +415,7 @@ class GameEngine {
     this.camera.aspect = window.innerWidth / window.innerHeight;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   }
 }
 

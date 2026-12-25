@@ -29,22 +29,22 @@
       <div class="car-selection">
         <div class="section-title">SELECT MACHINE</div>
         <div class="car-options">
-          <button class="car-opt active" data-car="panda">
+          <button class="car-opt active" data-car="panda" aria-pressed="true">
             <span class="car-badge">AE-86</span>
             <span class="car-name">Panda White</span>
             <div class="car-swatch" style="background: linear-gradient(135deg, #ffffff 60%, #111111 60%);"></div>
           </button>
-          <button class="car-opt" data-car="midnight">
+          <button class="car-opt" data-car="midnight" aria-pressed="false">
             <span class="car-badge">R-34</span>
             <span class="car-name">Midnight Blue</span>
             <div class="car-swatch" style="background: #112244;"></div>
           </button>
-          <button class="car-opt" data-car="cherry">
+          <button class="car-opt" data-car="cherry" aria-pressed="false">
             <span class="car-badge">FD-7</span>
             <span class="car-name">Crimson Red</span>
             <div class="car-swatch" style="background: #b91c1c;"></div>
           </button>
-          <button class="car-opt" data-car="gunmetal">
+          <button class="car-opt" data-car="gunmetal" aria-pressed="false">
             <span class="car-badge">S-15</span>
             <span class="car-name">Gunmetal Grey</span>
             <div class="car-swatch" style="background: #374151;"></div>
@@ -108,7 +108,7 @@
           <div class="eq-bar"></div>
           <div class="eq-bar"></div>
         </div>
-        <button id="btn-radio-toggle" class="btn-radio-icon" title="Toggle Radio">🔊</button>
+        <button id="btn-radio-toggle" class="btn-radio-icon" title="Toggle Radio" aria-label="Mute radio" aria-pressed="false">ON</button>
       </div>
 
       <!-- Tachometer & Speedometer -->
@@ -140,12 +140,12 @@
   <!-- Mobile Touch Controls -->
   <div id="touch-controls" class="touch-controls">
     <div class="touch-left">
-      <button id="touch-left" class="touch-btn">◀</button>
-      <button id="touch-right" class="touch-btn">▶</button>
+      <button id="touch-left" class="touch-btn" aria-label="Steer left">◀</button>
+      <button id="touch-right" class="touch-btn" aria-label="Steer right">▶</button>
     </div>
     <div class="touch-right">
-      <button id="touch-drift" class="touch-btn action drift">DRIFT</button>
-      <button id="touch-boost" class="touch-btn action boost">NOS</button>
+      <button id="touch-drift" class="touch-btn action drift" aria-label="Handbrake drift">DRIFT</button>
+      <button id="touch-boost" class="touch-btn action boost" aria-label="Nitro boost">NOS</button>
     </div>
   </div>
 
@@ -180,6 +180,7 @@
     </div>
   </div>
 
+  <script src="js/logic.js"></script>
   <script src="js/soundFX.js"></script>
   <script src="js/car.js"></script>
   <script src="js/world.js"></script>

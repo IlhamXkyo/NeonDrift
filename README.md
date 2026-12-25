@@ -1,98 +1,77 @@
-# NeonDrift 🏎️💨
+# NeonDrift
 
-Game balapan jalan raya retro 3D arcade bergaya synthwave / cyberpunk yang dibangun dengan HTML5 Canvas murni, fisika drift counter-steering, audio synthesizer prosedural Web Audio API, dan telemetri HUD lengkap tanpa dependensi eksternal.
+Game balapan arcade 3D di jalan tol tengah malam berbasis Three.js r128 (WebGL) dan Web Audio API tanpa build step.
 
-Pemain mengendalikan mobil sport di jalan raya tengah malam dengan kurva berliku, menghindari lalu lintas padat, mengumpulkan skor kombo drift, dan memicu nitro untuk kecepatan tertinggi.
+```text
+$ npm test
+TAP version 13
+ok 1 - calculateGear maps speed thresholds accurately
+ok 2 - calculateDriftMultiplier grows linearly and caps at 5.0
+...
+```
 
----
+## Quickstart
 
-## Fitur Visual & Mekanika Gameplay
-
-### 1. Mesin Proyeksi Pseudo-3D Jalan Raya
-- **Perspektif Garis Horizon**: Proyeksi matematis segmen jalan dengan kurva dinamis (*road curving math*) dan elevasi bukit yang bergerak mulus.
-- **Siklus Lalu Lintas AI**: Kendaraan sipil bergerak dengan kecepatan dinamis di jalur multi-lajur yang harus dihindari dengan refleks cepat.
-- **Efek Partikel Aspal & Asap Ban**: Partikel ban tergelincir (*tire smoke particles*) dan kilau lampu jalan neon yang dirender secara real-time pada 60 FPS.
-
-### 2. Fisika Drift & Multiplier Kombo
-- **Counter-Steering Physics**: Sistem mendeteksi sudut belok berlebih saat rem tangan diaktifkan untuk memulai status drifting.
-- **Drift Meter HUD**: Pengukur akumulasi kombo drift dengan pengganda skor bertingkat (x1.5 hingga x5.0).
-- **Sistem Nitro Booster**: Pengisian tangki nitro berdasarkan durasi drift sukses. Tekan tombol nitro untuk lonjakan akselerasi dan efek visual *speed blur*.
-
-### 3. Telemetri HUD (Heads-Up Display)
-- **Indikator Kecepatan & Gigi (Gear Shift)**: Menampilkan KM/H digital dan posisi gigi transmisi otomatis.
-- **Odometer Jarak**: Menghitung jarak tempuh bertahan hidup dalam meter.
-- **Papan Skor Akumulasi**: Skor dinamis yang menggabungkan jarak, nyaris celaka (*near miss bonus*), dan kombo drift.
-- **Panel Peringatan Bahaya (Alert Box)**: Notifikasi kedipan visual saat lalu lintas padat atau kecepatan mendekati batas kritis.
-
-### 4. Audio Prosedural (Web Audio API)
-- **Engine Acceleration Synth**: Osilator gelombang gergaji (*sawtooth*) yang memodulasi frekuensi nada mengikuti RPM mesin mobil.
-- **Tire Screech White Noise**: Modulasi filter biquad untuk mensimulasikan decitan ban saat kehilangan traksi.
-- **Synthwave Arpeggio**: Musik latar retro berulang yang disintesis langsung di peramban tanpa mengunduh berkas audio MP3 atau WAV.
-
----
-
-## Kontrol Permainan
-
-### Kontrol Keyboard (Desktop)
-
-| Tombol | Fungsi |
-|---|---|
-| Arrow Up / W | Akselerasi (Gas) |
-| Arrow Down / S | Rem / Mundur |
-| Arrow Left / A | Belok Kiri (Counter-Steer) |
-| Arrow Right / D | Belok Kanan (Counter-Steer) |
-| Spacebar | Rem Tangan (Handbrake / Inisiasi Drift) |
-| Shift | Aktivasi Nitro Booster |
-| R | Muat Ulang Permainan (*Restart*) |
-
-### Kontrol Sentuh (Smartphone / Tablet)
-- Dilengkapi tombol overlay transparan pada layar sentuh untuk kemudi kiri/kanan, pedal akselerator, rem tangan, dan nitro.
-
----
-
-## Struktur Direktori Proyek
-
-`
-NeonDrift/
-├── css/
-│   └── style.css          # Tata letak canvas, font arcade, dan styling HUD
-├── js/
-│   ├── car.js             # Fisika kendaraan, batas kecepatan, dan rotasi ban
-│   ├── game.js            # Engine loop utama, penanganan input, dan state game
-│   ├── soundFX.js         # Sintesis audio prosedural Web Audio API
-│   └── world.js           # Mesin proyeksi jalan pseudo-3D dan generator traffic
-├── index.html             # Kanvas HTML5 dan struktur elemen DOM HUD
-├── LICENSE                # Lisensi MIT
-└── README.md              # Dokumentasi teknis proyek
-`
-
----
-
-## Panduan Menjalankan
-
-Proyek ini murni client-side tanpa proses kompilasi (*zero build step*).
-
-### 1. Klon Repositori
-`ash
+```bash
 git clone https://github.com/IlhamXkyo/NeonDrift.git
 cd NeonDrift
-`
-
-### 2. Buka di Peramban
-Kamu bisa langsung membuka berkas index.html dengan klik dua kali, atau menggunakan server lokal ringan:
-
-`ash
-# Menggunakan Python
 python -m http.server 8000
+```
 
-# Menggunakan Node.js
-npx serve .
-`
+Buka `http://localhost:8000` di browser modern (Chrome, Edge, Firefox, atau Safari). Untuk verifikasi kode dan unit test (membutuhkan Node.js 20+):
 
-Akses http://localhost:8000 di peramban modern (Chrome, Edge, Firefox, Safari).
+```bash
+npm run check
+npm test
+```
 
----
+## Fitur Aktual
+
+- **Grafik 3D WebGL (Three.js r128)**: Jalan tol lurus 4 lajur dengan lampu jalan, pembatas samping, siluet gedung kota, lampu depan mobil (`SpotLight`), efek partikel asap ban ter-pool, serta resource geometri/material lalu lintas yang digunakan ulang.
+- **4 Pilihan Mobil**: AE-86 (Panda White), R-34 (Midnight Blue), FD-7 (Crimson Red), dan S-15 (Gunmetal Grey).
+- **Mekanika Drift & Nitro**: Mobil melaju otomatis; pemain mengendalikan kemudi, rem tangan drift (multiplier `x1.0` hingga `x5.0`), dan NOS boost.
+- **Traffic Spawner Anti-Tembok**: Pemilihan lajur menjaga minimal satu lajur tetap kosong pada pita Z yang sama agar lalu lintas tidak menumpuk membentuk tembok tak terhindarkan.
+- **Audio Prosedural (Web Audio API)**: Synth mesin dua osilator, white-noise decitan ban, efek tabrakan/near-miss, serta radio lo-fi (`FM 88.4`) dengan progresi akor `Am7 - Fmaj7 - Cmaj7 - G7` yang dijadwalkan memakai clock `AudioContext`.
+- **HUD & Penyimpanan Lokal**: Skor, jarak (`km`), kecepatan (`KM/H`), gigi otomatis (`1` sampai `5`), bar NOS, kontrol sentuh mobile, dan rekor terbaik di `localStorage` dengan guard `try/catch`.
+
+## Kontrol
+
+| Input | Fungsi |
+|---|---|
+| `A` / `D` atau `ArrowLeft` / `ArrowRight` | Kemudi kiri / kanan |
+| `Space` / `S` / `ArrowDown` | Rem tangan (drift saat kecepatan > 50 km/h) |
+| `W` / `ArrowUp` / `Shift` | Nitro Boost (NOS) |
+| `M` | Mute / unmute radio dan audio |
+| `Enter` / `Space` | Mulai dari menu / restart setelah crash |
+
+Pada layar mobile (`<= 768px`), tombol sentuh arah, `DRIFT`, dan `NOS` tampil otomatis.
+
+## Struktur Proyek
+
+```text
+NeonDrift/
+├── css/
+│   └── style.css        # Styling HUD, layar menu/game over, tabular-nums, reduced-motion
+├── js/
+│   ├── logic.js         # Fungsi murni (gear, multiplier, skor, seleksi lajur, hitbox)
+│   ├── car.js           # Model mobil 3D dan fisika gerak/drift
+│   ├── world.js         # Lingkungan tol 3D, pooling asap, dan manajemen lalu lintas
+│   ├── soundFX.js       # Sintesis audio Web Audio API dan radio lo-fi
+│   └── game.js          # Loop utama, input keyboard/sentuh, kamera, dan state HUD
+├── tests/
+│   └── logic.test.js    # Unit test Node.js untuk modul js/logic.js
+├── index.html           # Struktur DOM, HUD, dan pemuatan Three.js r128
+├── package.json         # Skrip check, test, dan start (nol dependensi runtime)
+└── LICENSE              # Lisensi MIT
+```
+
+## Batasan yang Diketahui
+
+- Memerlukan koneksi internet saat dibuka karena Three.js r128 dan font Google (`Barlow Condensed`, `JetBrains Mono`) dimuat dari CDN.
+- Lintasan berupa jalan tol lurus dan datar (belum ada tikungan geometris atau elevasi).
+- Tabrakan langsung mengakhiri sesi tanpa simulasi pantulan atau kerusakan parsial.
+- Belum ada pengujian end-to-end browser/WebGL otomatis; unit test saat ini mencakup logika murni di `js/logic.js`.
 
 ## Lisensi
 
-Didistribusikan di bawah lisensi open source MIT. Lihat berkas LICENSE untuk informasi lebih lengkap.
+MIT. Lihat [LICENSE](LICENSE).

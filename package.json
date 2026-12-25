@@ -1,0 +1,15 @@
+{
+  "name": "neondrift",
+  "version": "1.1.0",
+  "description": "3D midnight expressway drifter and traffic dodger built with Three.js and Web Audio API.",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "npx --yes serve .",
+    "test": "node --test tests/logic.test.js",
+    "check": "node --check js/logic.js && node --check js/car.js && node --check js/world.js && node --check js/soundFX.js && node --check js/game.js"
+  }
+}
