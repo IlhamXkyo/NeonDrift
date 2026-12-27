@@ -1,6 +1,6 @@
 /**
- * NightDrift // Procedural Web Audio Sound FX & In-Car Radio
- * 100% real-time synthesized audio — zero external mp3s.
+ * NeonDrift: Procedural Web Audio Sound FX & In-Car Radio
+ * Real-time synthesized audio with zero external mp3 files.
  */
 
 class SoundSystem {
@@ -124,24 +124,34 @@ class SoundSystem {
     this.radioGain.gain.setValueAtTime(0.18, this.ctx.currentTime);
     this.radioGain.connect(this.masterGain);
 
-    // Keep the timer alive across mutes so unmuting resumes the radio immediately.
-    const stepBeat = () => {
+    // Lookahead scheduler driven by AudioContext.currentTime to avoid JS timer jitter.
+    this.nextBeatTime = this.ctx.currentTime + 0.05;
+    const scheduleAheadTime = 0.15;
+
+    const scheduler = () => {
       if (!this.ctx) return;
 
-      if (!this.isMuted && this.ctx.state === 'running') {
-        const now = this.ctx.currentTime;
-        this.playKick(now);
-        this.playHiHat(now + 0.25);
-        this.playHiHat(now + 0.5);
-        this.playHiHat(now + 0.75);
-        this.playChord(this.chords[this.chordStep], now);
-        this.chordStep = (this.chordStep + 1) % this.chords.length;
+      if (this.ctx.state === 'running') {
+        while (this.nextBeatTime < this.ctx.currentTime + scheduleAheadTime) {
+          if (!this.isMuted) {
+            const t = this.nextBeatTime;
+            this.playKick(t);
+            this.playHiHat(t + 0.25);
+            this.playHiHat(t + 0.5);
+            this.playHiHat(t + 0.75);
+            this.playChord(this.chords[this.chordStep], t);
+          }
+          this.chordStep = (this.chordStep + 1) % this.chords.length;
+          this.nextBeatTime += 1.0;
+        }
+      } else {
+        this.nextBeatTime = this.ctx.currentTime + 0.05;
       }
 
-      this.radioInterval = setTimeout(stepBeat, 1000);
+      this.radioInterval = setTimeout(scheduler, 40);
     };
 
-    stepBeat();
+    scheduler();
   }
 
   playKick(time) {

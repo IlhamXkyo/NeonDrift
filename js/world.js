@@ -28,7 +28,6 @@ class WorldManager {
     this._boxSize = new THREE.Vector3(1.8, 1.0, 3.8);
 
     // Particles (Tire Smoke)
-    this.smokeParticles = [];
     this.smokePool = [];
 
     this.initEnvironment();
@@ -330,6 +329,17 @@ class WorldManager {
   }
 
   checkCollision(playerPos) {
+    const logic = window.NeonDriftLogic;
+    if (logic && typeof logic.isCarCollision === 'function') {
+      for (let i = 0; i < this.trafficCars.length; i++) {
+        const traffic = this.trafficCars[i];
+        if (logic.isCarCollision(playerPos.x, playerPos.z, traffic.mesh.position.x, traffic.mesh.position.z)) {
+          return true;
+        }
+      }
+      return false;
+    }
+
     this._boxCenter.set(playerPos.x, 0.8, playerPos.z);
     this._playerBox.setFromCenterAndSize(this._boxCenter, this._boxSize);
 
@@ -361,6 +371,25 @@ class WorldManager {
     shared.roofMat.dispose();
     shared.tlMat.dispose();
     shared.bodyMaterials.forEach((mat) => mat.dispose());
+
+    const disposedGeos = new Set();
+    const disposedMats = new Set();
+    this.scene.traverse((obj) => {
+      if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+        disposedGeos.add(obj.geometry);
+        obj.geometry.dispose();
+      }
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach((mat) => {
+          if (!disposedMats.has(mat)) {
+            disposedMats.add(mat);
+            mat.dispose();
+          }
+        });
+      }
+    });
+    this.smokePool = [];
   }
 }
 

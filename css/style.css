@@ -605,12 +605,23 @@ kbd {
 @media (max-width: 768px) {
   .touch-controls {
     display: flex;
+    bottom: 16px;
   }
   .hud-overlay {
-    padding: 16px;
+    padding: 16px 16px 104px;
+  }
+  .hud-bottom {
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: space-between;
+  }
+  .cassette-label,
+  .radio-eq {
+    display: none;
   }
   .radio-widget {
-    display: none;
+    display: flex;
+    padding: 6px 10px;
   }
   .instrument-cluster {
     padding: 8px 12px;

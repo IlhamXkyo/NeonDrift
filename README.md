@@ -2,6 +2,8 @@
 
 Game balapan arcade 3D di jalan tol tengah malam berbasis Three.js r128 (WebGL) dan Web Audio API tanpa build step.
 
+Live demo: https://ilhamxkyo.github.io/NeonDrift/
+
 ```text
 $ npm test
 TAP version 13

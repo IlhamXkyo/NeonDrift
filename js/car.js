@@ -14,7 +14,6 @@ class PlayerCar {
     this.boostMaxSpeed = 265;
     this.acceleration = 65;
     this.deceleration = 40;
-    this.brakeForce = 90;
     this.turnSpeed = 2.4;
     this.lateralVelocity = 0;
     this.driftAngle = 0;

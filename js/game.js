@@ -7,7 +7,6 @@ class GameEngine {
     this.container = document.getElementById('game-canvas');
     this.screenMenu = document.getElementById('screen-menu');
     this.screenGameover = document.getElementById('screen-gameover');
-    this.hud = document.getElementById('hud');
 
     // UI Elements
     this.hudScore = document.getElementById('hud-score');
@@ -104,13 +103,43 @@ class GameEngine {
     this.setupInputs();
     this.setupUI();
 
-    // 5. Window Resize
-    window.addEventListener('resize', () => this.onResize());
+    // 5. Window Resize & Lifecycle
+    this.rafId = null;
+    this.isDisposed = false;
+    this._onResize = () => this.onResize();
+    this._onVisibilityChange = () => {
+      if (document.hidden) {
+        this.sound.silenceEffects();
+      } else {
+        this.lastTime = performance.now();
+      }
+    };
+    this._onBeforeUnload = () => this.cleanup();
+    window.addEventListener('resize', this._onResize);
+    document.addEventListener('visibilitychange', this._onVisibilityChange);
+    window.addEventListener('beforeunload', this._onBeforeUnload);
 
     // 6. Game Loop
     this.lastTime = performance.now();
     this.loop = this.loop.bind(this);
-    requestAnimationFrame(this.loop);
+    this.rafId = requestAnimationFrame(this.loop);
+  }
+
+  cleanup() {
+    if (this.isDisposed) return;
+    this.isDisposed = true;
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    if (this.gameoverTimer !== null) clearTimeout(this.gameoverTimer);
+    if (this.alertTimer !== null) clearTimeout(this.alertTimer);
+    window.removeEventListener('resize', this._onResize);
+    document.removeEventListener('visibilitychange', this._onVisibilityChange);
+    window.removeEventListener('beforeunload', this._onBeforeUnload);
+    this.sound.cleanup();
+    this.world.dispose();
+    this.renderer.dispose();
   }
 
   setupInputs() {
@@ -211,7 +240,11 @@ class GameEngine {
   }
 
   async startGame() {
-    await this.sound.init();
+    try {
+      await this.sound.init();
+    } catch {
+      // Allow gameplay to start even if Web Audio is blocked by browser policy.
+    }
     this.screenMenu.classList.remove('active');
     this.state = 'PLAYING';
   }
@@ -329,7 +362,10 @@ class GameEngine {
     const spd = Math.round(this.player.speed);
     this.hudSpeed.textContent = spd;
     this.hudScore.textContent = this.score.toLocaleString();
-    this.hudDistance.innerHTML = `${(this.distance / 1000).toFixed(1)} <small>km</small>`;
+    this.hudDistance.textContent = `${(this.distance / 1000).toFixed(1)} `;
+    const unit = document.createElement('small');
+    unit.textContent = 'km';
+    this.hudDistance.appendChild(unit);
 
     // Gear logic
     const gear = window.NeonDriftLogic
@@ -354,7 +390,9 @@ class GameEngine {
   }
 
   loop(currentTime) {
-    requestAnimationFrame(this.loop);
+    if (this.isDisposed) return;
+    this.rafId = requestAnimationFrame(this.loop);
+    if (document.hidden) return;
 
     const dt = Math.min((currentTime - this.lastTime) / 1000, 0.05);
     this.lastTime = currentTime;
